@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Поиск маршрута — курсовая № 51</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Главная страница проекта">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" role="img"><path d="M10 10 29 19 12 30 29 19 31 9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="4"/><circle cx="29" cy="19" r="4"/><circle cx="12" cy="30" r="4"/><circle cx="31" cy="9" r="3"/></svg>
+        </span>
+        <span class="brand-copy"><strong>RouteLab</strong><small>Операционные среды больших систем</small></span>
+      </a>
+      <div id="api-indicator" class="api-indicator is-waiting" role="status" aria-live="polite">
+        <span class="api-dot" aria-hidden="true"></span><span id="api-indicator-text">Проверяем API…</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Курсовая работа · тема 51</p>
+          <h1>Поиск маршрута <span>в файловом описании сети</span></h1>
+          <p class="hero-lead">Загрузи таблицу вершин и список направленных рёбер. Сервис проверит данные, найдёт кратчайший путь и подготовит файл с результатом.</p>
+          <div class="hero-meta">
+            <span class="meta-pill"><span class="meta-icon">↗</span> Направленный граф</span>
+            <span class="meta-pill"><span class="meta-icon">Σ</span> Минимальная стоимость</span>
+            <span class="meta-pill"><span class="meta-icon">JSON</span> Скачиваемый результат</span>
+          </div>
+        </div>
+        <div class="hero-illustration" aria-hidden="true">
+          <div class="graph-node node-a">A</div><div class="graph-node node-b">B</div><div class="graph-node node-c">C</div><div class="graph-node node-d">D</div>
+          <svg viewBox="0 0 300 180" class="graph-lines"><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8ea3c4"/></marker><marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2864dc"/></marker></defs><path d="M42 50 L122 92" marker-end="url(#arrow-active)"/><path d="M135 94 L215 48" marker-end="url(#arrow-active)"/><path d="M135 101 L214 139" marker-end="url(#arrow-active)"/><path d="M237 60 L237 122" marker-end="url(#arrow-active)"/><path d="M42 55 L215 137" marker-end="url(#arrow)"/></svg>
+          <div class="edge-cost cost-ab">2</div><div class="edge-cost cost-bc">3</div><div class="edge-cost cost-bd">8</div><div class="edge-cost cost-cd">1</div>
+          <div class="illustration-label">Кратчайший путь · стоимость 6</div>
+        </div>
+      </section>
+
+      <section class="main-grid" aria-label="Рабочая область">
+        <div class="primary-column">
+          <section class="panel upload-panel">
+            <div class="panel-heading">
+              <div><p class="section-kicker">01 / Входные данные</p><h2>Собери задание</h2></div>
+              <span class="step-number">01</span>
+            </div>
+            <form id="job-form" novalidate>
+              <div class="file-grid">
+                <div class="field file-field">
+                  <label for="nodes-file"><span class="file-index">1</span> Файл вершин <code>nodes.csv</code></label>
+                  <p class="field-help">CSV с единственным столбцом <code>id</code></p>
+                  <div class="file-drop" id="nodes-drop">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4h14v-4"/></svg>
+                    <span class="file-prompt">Выбрать файл</span>
+                    <span class="file-name" id="nodes-name">Файл не выбран</span>
+                    <input id="nodes-file" name="nodes-file" type="file" accept=".csv,text/csv" required aria-describedby="nodes-help">
+                  </div>
+                  <span class="sr-only" id="nodes-help">Выбери CSV-файл со списком вершин.</span>
+                </div>
+                <div class="field file-field">
+                  <label for="edges-file"><span class="file-index">2</span> Файл рёбер <code>edges.csv</code></label>
+                  <p class="field-help">CSV со столбцами <code>from,to,cost</code></p>
+                  <div class="file-drop" id="edges-drop">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4h14v-4"/></svg>
+                    <span class="file-prompt">Выбрать файл</span>
+                    <span class="file-name" id="edges-name">Файл не выбран</span>
+                    <input id="edges-file" name="edges-file" type="file" accept=".csv,text/csv" required aria-describedby="edges-help">
+                  </div>
+                  <span class="sr-only" id="edges-help">Выбери CSV-файл с направленными рёбрами и их стоимостью.</span>
+                </div>
+              </div>
+
+              <div class="form-divider"><span>Параметры маршрута</span></div>
+              <div class="parameter-grid">
+                <div class="field">
+                  <label for="source">Начальная вершина <span class="required-mark">*</span></label>
+                  <input id="source" name="source" type="text" placeholder="Например, A" maxlength="128" autocomplete="off" required>
+                  <span class="field-help">Откуда начинаем путь</span>
+                </div>
+                <div class="field">
+                  <label for="target">Конечная вершина <span class="required-mark">*</span></label>
+                  <input id="target" name="target" type="text" placeholder="Например, D" maxlength="128" autocomplete="off" required>
+                  <span class="field-help">Куда нужно добраться</span>
+                </div>
+              </div>
+              <div id="form-message" class="form-message" hidden role="alert"></div>
+              <div class="form-footer">
+                <p class="limits-note">До 200 вершин · стоимость рёбер — положительное целое число</p>
+                <button id="submit-button" class="button button-primary" type="submit"><span>Найти кратчайший путь</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel result-panel" aria-labelledby="result-title">
+            <div class="panel-heading">
+              <div><p class="section-kicker">02 / Результат</p><h2 id="result-title">Текущая обработка</h2></div>
+              <button id="refresh-current" class="button button-quiet button-small" type="button" disabled><span aria-hidden="true">↻</span> Обновить</button>
+            </div>
+            <div id="current-job" class="empty-state" aria-live="polite">
+              <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="12" cy="12" r="5"/><circle cx="36" cy="24" r="5"/><circle cx="12" cy="36" r="5"/><path d="M17 14.5 31 21M17 33.5 31 27"/></svg></div>
+              <h3>Здесь появится маршрут</h3>
+              <p>Выбери два CSV, укажи начало и цель, затем отправь задание. Статус и результат обновятся здесь.</p>
+            </div>
+          </section>
+        </div>
+
+        <aside class="side-column">
+          <section class="panel jobs-panel">
+            <div class="panel-heading">
+              <div><p class="section-kicker">История</p><h2>Задания</h2></div>
+              <button id="refresh-jobs" class="icon-button" type="button" aria-label="Обновить список заданий" title="Обновить список">↻</button>
+            </div>
+            <div id="jobs-list" class="jobs-list" aria-live="polite"><div class="list-loading">Загружаем историю…</div></div>
+            <p class="jobs-footnote">Показываются последние задания с сервера. История сохраняется после перезагрузки страницы.</p>
+          </section>
+
+          <section class="panel help-panel">
+            <div class="help-heading"><span class="help-symbol" aria-hidden="true">i</span><h2>Формат файлов</h2></div>
+            <div class="format-block"><strong>nodes.csv</strong><pre>id
+A
+B
+C
+D
+E</pre><a href="/examples/nodes.csv" download>Скачать пример вершин <span aria-hidden="true">↓</span></a></div>
+            <div class="format-block"><strong>edges.csv</strong><pre>from,to,cost
+A,B,2
+B,C,3
+A,C,9
+C,D,1
+B,D,8</pre><a href="/examples/edges.csv" download>Скачать пример рёбер <span aria-hidden="true">↓</span></a></div>
+            <div class="hint-box"><strong>Как работает поиск</strong><p>Используется алгоритм Дейкстры. Рёбра направленные: наличие A → B не означает, что можно пройти из B в A.</p></div>
+          </section>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="footer"><span>RouteLab · Курсовая работа № 51</span><span>Хвалев Дмитрий Сергеевич · группа 20391</span></footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+</body>
+</html>

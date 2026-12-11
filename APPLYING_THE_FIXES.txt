@@ -1,0 +1,35 @@
+COURSEWORK 51 — TEACHER FEEDBACK FIXES
+
+This is an overlay/patch for the existing kursovaya51-arch project, not a complete standalone project archive.
+
+1. Stop the API process/service before replacing source files:
+   systemctl --user stop kursovaya51-api.service
+   (Leave the worker running unless you specifically need to stop it.)
+
+2. Extract this archive into the existing project root:
+   unzip -o ~/Downloads/coursework_teacher_fixes.zip -d ~/kursovaya51-stage2/kursovaya51-arch
+
+3. Do NOT overwrite package-lock.json. Keep the synchronized package-lock.json that was created by `npm install` in the working project.
+
+4. Run tests:
+   cd ~/kursovaya51-stage2/kursovaya51-arch
+   npm test
+
+5. Restart the API. Since this is a user systemd service:
+   systemctl --user restart kursovaya51-api.service
+   systemctl --user restart kursovaya51-worker.service
+
+6. Verify:
+   curl -fsS http://127.0.0.1:8080/api/health
+   Open http://127.0.0.1:8080/ and refresh the page after creating a successful job.
+
+Expected checks added/strengthened:
+- history API contract is response.jobs; job status is job.state;
+- result download link remains available when reopening a succeeded task;
+- oversized file error is shown in the form;
+- broken UTF-8 is rejected by the worker;
+- 30 February is rejected as an invalid displayed timestamp;
+- unknown parameters return HTTP 400 / unknown_parameter;
+- API integration tests verify jobs list and result download after API restart.
+
+Ubuntu service and Nginx templates plus an SSH checklist are in deploy/.

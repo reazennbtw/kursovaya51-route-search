@@ -1,0 +1,26 @@
+[Unit]
+Description=Coursework 51 Route Search API
+After=network.target
+
+[Service]
+Type=simple
+User=kursovaya51
+Group=kursovaya51
+WorkingDirectory=/opt/kursovaya51
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=FILELAB_DATA_DIR=/var/lib/kursovaya51
+Environment=FILELAB_DB_PATH=/var/lib/kursovaya51/jobs.sqlite
+ExecStart=/opt/node24/bin/node /opt/kursovaya51/src/server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kursovaya51
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

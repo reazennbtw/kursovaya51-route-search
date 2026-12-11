@@ -1,0 +1,20 @@
+{
+  "name": "kursovaya-51-route-search",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Курсовая работа № 51: поиск маршрута в файловом описании сети",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test",
+    "solve": "node src/solve-case.mjs",
+    "start": "node src/server.mjs",
+    "worker": "node src/worker.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.0"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "code": "51",
+  "variant": 51,
+  "params": {
+    "source": "A",
+    "target": "D"
+  },
+  "files": [
+    "../../fixtures/51/nodes.csv",
+    "../../fixtures/51/edges.csv"
+  ],
+  "negativeFiles": [],
+  "additionalFiles": []
+}

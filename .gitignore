@@ -1,0 +1,23 @@
+node_modules/
+route.json
+route-unreachable.json
+.env
+*.log
+data/jobs.sqlite
+data/jobs.sqlite-shm
+data/jobs.sqlite-wal
+data/jobs/*/
+.DS_Store
+
+# Dependencies and local secrets
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
