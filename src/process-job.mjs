@@ -9,6 +9,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 try {
   if (!UUID_RE.test(id || '')) throw new InputError('invalid_job_id', 'Некорректный идентификатор задания.');
   const jobDir = join(JOBS_DIR, id);
+  if (process.env.NODE_ENV === 'test') {
+    const testDelay = Number.parseInt(process.env.FILELAB_TEST_DELAY_MS || '0', 10);
+    if (Number.isSafeInteger(testDelay) && testDelay > 0 && testDelay <= 10000) {
+      await new Promise((resolve) => setTimeout(resolve, testDelay));
+    }
+  }
   const [nodesCsv, edgesCsv, paramsText] = await Promise.all([
     readFile(join(jobDir, 'input', 'nodes.csv')),
     readFile(join(jobDir, 'input', 'edges.csv')),

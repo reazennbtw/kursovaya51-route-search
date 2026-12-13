@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, utcNow } from './db.mjs';
-import { JOBS_DIR } from './config.mjs';
+import { JOBS_DIR, JOB_TIMEOUT_MS } from './config.mjs';
 
 const PROCESS_JOB = fileURLToPath(new URL('./process-job.mjs', import.meta.url));
 const configuredConcurrency = Number.parseInt(process.env.MAX_CONCURRENT_JOBS || '1', 10);
@@ -55,13 +55,26 @@ function updateChildPid(id, pid) {
 function runChild(id) {
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (result) => { if (!settled) { settled = true; resolve(result); } };
+    let timedOut = false;
+    let timeout;
+    const finish = (result) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeout);
+        resolve({ ...result, timedOut });
+      }
+    };
     const child = spawn(process.execPath, [PROCESS_JOB, id], {
       cwd: process.cwd(),
       env: process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
     });
+    timeout = setTimeout(() => {
+      timedOut = true;
+      log('job_timeout', { jobId: id, pid: child.pid, timeoutMs: JOB_TIMEOUT_MS });
+      child.kill('SIGKILL');
+    }, JOB_TIMEOUT_MS);
     let stdout = '';
     let stderr = '';
     const maxCapture = 32 * 1024;
@@ -99,8 +112,11 @@ async function processJob(job) {
       return;
     }
 
-    let error = { code: 'processing_error', message: 'Обработчик завершился с ошибкой. Подробности доступны в журнале службы.' };
+    let error = outcome.timedOut
+      ? { code: 'job_timeout', message: `Время выполнения задания превысило лимит ${JOB_TIMEOUT_MS} мс.` }
+      : { code: 'processing_error', message: 'Обработчик завершился с ошибкой. Подробности доступны в журнале службы.' };
     try {
+      if (outcome.timedOut) throw new Error('timeout');
       const parsedError = JSON.parse(outcome.stderr.trim().split('\n').at(-1));
       if (typeof parsedError.code === 'string' && typeof parsedError.message === 'string') {
         error = { code: parsedError.code, message: parsedError.message };
@@ -124,7 +140,7 @@ function sleep(ms) {
 }
 
 markInterruptedJobs();
-log('started', { concurrency: CONCURRENCY, dataDirectory: JOBS_DIR });
+log('started', { concurrency: CONCURRENCY, timeoutMs: JOB_TIMEOUT_MS, dataDirectory: JOBS_DIR });
 process.once('SIGTERM', () => { stopping = true; log('stopping', { signal: 'SIGTERM' }); });
 process.once('SIGINT', () => { stopping = true; log('stopping', { signal: 'SIGINT' }); });
 

@@ -17,3 +17,10 @@ export function ensureDataDirectories() {
   mkdirSync(JOBS_DIR, { recursive: true, mode: 0o750 });
   mkdirSync(dirname(DB_PATH), { recursive: true, mode: 0o750 });
 }
+
+const configuredJobTimeout = Number.parseInt(process.env.JOB_TIMEOUT_MS || '30000', 10);
+export const JOB_TIMEOUT_MS = Number.isSafeInteger(configuredJobTimeout)
+  && configuredJobTimeout >= 1000
+  && configuredJobTimeout <= 600000
+  ? configuredJobTimeout
+  : 30000;

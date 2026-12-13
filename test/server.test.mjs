@@ -84,7 +84,7 @@ test('API + SQLite + worker: successful job, failure job, and persisted state af
   const dataDir = await mkdtemp(join(tmpdir(), 'coursework51-test-'));
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const env = { FILELAB_DATA_DIR: dataDir, HOST: '127.0.0.1', PORT: String(port), MAX_CONCURRENT_JOBS: '1' };
+  const env = { FILELAB_DATA_DIR: dataDir, HOST: '127.0.0.1', PORT: String(port), MAX_CONCURRENT_JOBS: '1', JOB_TIMEOUT_MS: '1000', NODE_ENV: 'test', FILELAB_TEST_DELAY_MS: '0' };
   let api = spawnService('server.mjs', env);
   let worker = spawnService('worker.mjs', env);
   t.after(async () => {
@@ -118,6 +118,81 @@ test('API + SQLite + worker: successful job, failure job, and persisted state af
   const downloaded = await fetch(`${baseUrl}${completed.results[0].url}`);
   assert.equal(downloaded.status, 200);
   assert.deepEqual(await downloaded.json(), { route: ['A', 'B', 'C', 'D'], cost: 6 });
+
+  // Verify that an overlong job is terminated by the worker timeout.
+  await stopService(worker);
+  env.FILELAB_TEST_DELAY_MS = "2000";
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("event") && worker.outputTail().includes("started"), { description: "worker with test delay" });
+  const timeoutAccepted = await submitFiles(baseUrl, { nodes, edges, params: { source: "A", target: "D" } });
+  assert.equal(timeoutAccepted.status, 202);
+  const timeoutId = (await timeoutAccepted.json()).id;
+  const timeoutJob = await awaitJob(baseUrl, timeoutId);
+  assert.equal(timeoutJob.state, "failed");
+  assert.equal(timeoutJob.error.code, "job_timeout");
+  assert.deepEqual(timeoutJob.results, []);
+  await stopService(worker);
+  env.FILELAB_TEST_DELAY_MS = "0";
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("event") && worker.outputTail().includes("started"), { description: "worker restored" });
+
+  // Verify that two jobs can be processed simultaneously.
+  await stopService(worker);
+  env.MAX_CONCURRENT_JOBS = "2";
+  env.JOB_TIMEOUT_MS = "5000";
+  env.FILELAB_TEST_DELAY_MS = "2000";
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("started"), { description: "worker with concurrency 2" });
+  const parallelAccepted1 = await submitFiles(baseUrl, { nodes, edges, params: { source: "A", target: "D" } });
+  const parallelAccepted2 = await submitFiles(baseUrl, { nodes, edges, params: { source: "A", target: "D" } });
+  assert.equal(parallelAccepted1.status, 202);
+  assert.equal(parallelAccepted2.status, 202);
+  const parallelId1 = (await parallelAccepted1.json()).id;
+  const parallelId2 = (await parallelAccepted2.json()).id;
+  await waitFor(async () => {
+    const [r1, r2] = await Promise.all([
+      fetch(`${baseUrl}/api/jobs/${parallelId1}`),
+      fetch(`${baseUrl}/api/jobs/${parallelId2}`),
+    ]);
+    const [j1, j2] = await Promise.all([r1.json(), r2.json()]);
+    return j1.state === "running" && j2.state === "running" ? true : null;
+  }, { timeoutMs: 5000, description: "both jobs running simultaneously" });
+  const parallelJobs = await Promise.all([
+    awaitJob(baseUrl, parallelId1),
+    awaitJob(baseUrl, parallelId2),
+  ]);
+  assert.ok(parallelJobs.every((job) => job.state === "succeeded"));
+  await stopService(worker);
+  env.MAX_CONCURRENT_JOBS = "1";
+  env.JOB_TIMEOUT_MS = "1000";
+  env.FILELAB_TEST_DELAY_MS = "0";
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("started"), { description: "worker restored after concurrency test" });
+
+  // Verify recovery after an unexpected worker crash.
+  await stopService(worker);
+  env.FILELAB_TEST_DELAY_MS = "5000";
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("started"), { description: "worker before crash test" });
+  const crashAccepted = await submitFiles(baseUrl, { nodes, edges, params: { source: "A", target: "D" } });
+  assert.equal(crashAccepted.status, 202);
+  const crashId = (await crashAccepted.json()).id;
+  await waitFor(async () => {
+    const response = await fetch(`${baseUrl}/api/jobs/${crashId}`);
+    const job = await response.json();
+    return job.state === "running" ? true : null;
+  }, { timeoutMs: 3000, description: "job running before worker crash" });
+  worker.kill("SIGKILL");
+  await new Promise((resolve) => worker.once("exit", resolve));
+  env.FILELAB_TEST_DELAY_MS = "0";
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("started"), { description: "replacement worker after crash" });
+  const interruptedJob = await awaitJob(baseUrl, crashId);
+  assert.equal(interruptedJob.state, "failed");
+  assert.equal(interruptedJob.error.code, "interrupted");
+  await stopService(worker);
+  worker = spawnService("worker.mjs", env);
+  await waitFor(() => worker.outputTail().includes("started"), { description: "worker restored after crash test" });
 
   const invalid = await submitFiles(baseUrl, {
     nodes: 'id\nA\nB\n',

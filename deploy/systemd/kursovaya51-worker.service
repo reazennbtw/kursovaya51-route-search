@@ -8,7 +8,8 @@ User=kursovaya51
 Group=kursovaya51
 WorkingDirectory=/opt/kursovaya51
 Environment=NODE_ENV=production
-Environment=MAX_CONCURRENT_JOBS=1
+Environment=JOB_TIMEOUT_MS=30000
+Environment=MAX_CONCURRENT_JOBS=2
 Environment=FILELAB_DATA_DIR=/var/lib/kursovaya51
 Environment=FILELAB_DB_PATH=/var/lib/kursovaya51/jobs.sqlite
 ExecStart=/opt/node24/bin/node /opt/kursovaya51/src/worker.mjs
